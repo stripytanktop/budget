@@ -170,12 +170,13 @@ function doImport(text){
   var inc=clean(p.income),exp=clean(p.expenses);
   if(document.getElementById("bk-merge").checked){state.income=state.income.concat(inc);state.expenses=state.expenses.concat(exp)}else{state.income=inc;state.expenses=exp}
   editing=null;save();render();say("Imported "+inc.length+" income and "+exp.length+" expense items.")}
-try{if(window.claude&&claude.use){claude.use("downloads").then(function(d){dl=d}).catch(function(){})}}catch(e){}
+function getDl(){if(dl)return Promise.resolve(dl);return new Promise(function(res){var n=0;(function tick(){if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){dl=d;res(d)},function(){res(null)})}else if(n++<20){setTimeout(tick,250)}else{res(null)}})()})}
+getDl();
 document.getElementById("bk-copy").onclick=function(){var t=document.getElementById("bk-text");t.value=dump();t.focus();t.select();
   try{navigator.clipboard.writeText(t.value).then(function(){say("Copied. On your other device, paste it into the box and tap Import pasted data.")},function(){say("Select and copy the text in the box.")})}catch(e){say("Select and copy the text in the box.")}};
 document.getElementById("bk-export").onclick=function(){
-  if(!dl){document.getElementById("bk-copy").click();say("File saving isn’t available here, so the data is shown in the box to copy.");return}
-  dl.save({filename:"budget-backup.json",data:dump()}).then(function(){say("Backup saved.")}).catch(function(e){if(e&&e.code==="declined")return;say("Couldn’t save the file. Try Copy data instead.",1)})};
+  getDl().then(function(dl){if(!dl){document.getElementById("bk-copy").click();say("File saving isn’t available here, so the data is shown in the box to copy.");return}
+  dl.save({filename:"budget-backup.json",data:dump()}).then(function(){say("Backup saved.")}).catch(function(e){if(e&&e.code==="declined")return;say("Couldn’t save the file. Try Copy data instead.",1)})})};
 document.getElementById("bk-file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){doImport(String(r.result))};r.onerror=function(){say("Couldn’t read that file.",1)};r.readAsText(f);e.target.value=""};
 document.getElementById("bk-paste").onclick=function(){var t=document.getElementById("bk-text").value.trim();if(!t){say("Paste your backup data into the box first.",1);return}doImport(t)};
 render();
