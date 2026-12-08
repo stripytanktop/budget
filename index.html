@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Budget Planner</title>
+<meta name="claude:search" content="A simple budget planner in Australian dollars. Enter income and expenses as weekly, fortnightly, monthly, quarterly, yearly or one-off items, and see whether you are over or under budget per week, fortnight and month. Colourful, mobile-friendly, saves to the browser. Also known as a household budget calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--text:#1d2433;--muted:#667085;--line:#e3e8f0;--accent:#3b6df0;--inc:#12a36b;--exp:#e8563f;--incbg:#e6f6ef;--expbg:#fdece8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#1a2030;--text:#e8ecf4;--muted:#9aa5b8;--line:#2b3347;--accent:#6d93ff;--inc:#3ed598;--exp:#ff7a63;--incbg:#163428;--expbg:#3a211d}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#1a2030;--text:#e8ecf4;--muted:#9aa5b8;--line:#2b3347;--accent:#6d93ff;--inc:#3ed598;--exp:#ff7a63;--incbg:#163428;--expbg:#3a211d}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{margin:8px 0 2px;font-size:1.6rem}
+.sub{color:var(--muted);margin:0 0 16px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.sum .card h3{margin:0 0 6px;font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.big{font-size:1.6rem;font-weight:700}
+.pos{color:var(--inc)}.neg{color:var(--exp)}
+.lbl{font-size:.85rem;font-weight:600}
+.row2{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted);margin-top:4px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card.inc{border-top:5px solid var(--inc)}.card.exp{border-top:5px solid var(--exp)}
+.card h2{margin:0 0 10px;font-size:1.15rem}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+form .full{grid-column:1/-1}
+input,select,button{font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%;min-width:0}
+button{cursor:pointer;font-weight:600;border:0;color:#fff}
+.inc button.add{background:var(--inc)}.exp button.add{background:var(--exp)}
+h4{margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.item .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.item small{display:block;color:var(--muted)}
+.item .am{font-weight:600;white-space:nowrap}
+.x{width:auto;background:none;color:var(--muted);padding:4px 8px;font-size:1.1rem}
+.empty{color:var(--muted);font-size:.9rem}
+.foot{margin:16px 0;color:var(--muted);font-size:.85rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.foot button{width:auto;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 12px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}.sum{grid-template-columns:1fr}.big{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>💰 Budget Planner</h1>
+<p class="sub">Add your income and expenses, and see where you stand each week, fortnight and month. All amounts in AUD.</p>
+<section class="sum" id="sum"></section>
+<div class="cols">
+  <section class="card inc"><h2>Income</h2>
+    <form id="f-income">
+      <input class="full" name="name" placeholder="Name, e.g. Wages" required maxlength="60">
+      <input name="cat" list="cats-income" placeholder="Category (or type your own)" maxlength="40">
+      <input name="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount $" required>
+      <select name="freq" class="full"></select>
+      <button class="add full" type="submit">Add income</button>
+    </form>
+    <div id="l-income"></div>
+  </section>
+  <section class="card exp"><h2>Expenses</h2>
+    <form id="f-expenses">
+      <input class="full" name="name" placeholder="Name, e.g. Car rego" required maxlength="60">
+      <input name="cat" list="cats-expenses" placeholder="Category (or type your own)" maxlength="40">
+      <input name="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount $" required>
+      <select name="freq" class="full"></select>
+      <button class="add full" type="submit">Add expense</button>
+    </form>
+    <div id="l-expenses"></div>
+  </section>
+</div>
+<div class="foot">
+  <span>One-off and yearly items (insurance, rego) are spread evenly across the year so you can set money aside. Saved in this browser only.</span>
+  <button id="clear" type="button">Clear all</button>
+</div>
+</main>
+<datalist id="cats-income"><option value="Wages"><option value="Government payment"><option value="Side income"><option value="Rent received"><option value="Other"></datalist>
+<datalist id="cats-expenses"><option value="Rent / mortgage"><option value="Utilities"><option value="Groceries"><option value="Transport / fuel"><option value="Car rego"><option value="Insurance"><option value="Health"><option value="Phone & internet"><option value="Subscriptions"><option value="Eating out"><option value="Entertainment"><option value="Kids"><option value="Pets"><option value="Debt repayments"><option value="Savings"><option value="Other"></datalist>
+<script>
+(function(){
+var FREQ={weekly:["Weekly",52],fortnightly:["Fortnightly",26],monthly:["Monthly",12],quarterly:["Quarterly",4],yearly:["Yearly",1],oneoff:["One-off / yearly",1]};
+var KEY="budget-planner-v1",state={income:[],expenses:[]};
+var money=new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD"});
+try{var s=localStorage.getItem(KEY);if(s){var p=JSON.parse(s);if(p&&p.income&&p.expenses)state=p}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function annual(list){return list.reduce(function(t,i){return t+i.amt*FREQ[i.freq][1]},0)}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+document.querySelectorAll("select").forEach(function(sel){Object.keys(FREQ).forEach(function(k){var o=el("option",null,FREQ[k][0]);o.value=k;sel.appendChild(o)});sel.value="monthly"});
+function renderSummary(){
+  var box=document.getElementById("sum");box.textContent="";
+  var ai=annual(state.income),ae=annual(state.expenses);
+  [["Per week",52],["Per fortnight",26],["Per month",12]].forEach(function(p){
+    var inc=ai/p[1],exp=ae/p[1],net=inc-exp,r=Math.round(net*100)/100;
+    var c=el("div","card");c.appendChild(el("h3",null,p[0]));
+    c.appendChild(el("div","big "+(r>0?"pos":r<0?"neg":""),money.format(Math.abs(r))));
+    c.appendChild(el("div","lbl "+(r>0?"pos":r<0?"neg":""),r>0?"Under budget (left over)":r<0?"Over budget by":"Break-even"));
+    var a=el("div","row2");a.appendChild(el("span",null,"Income"));a.appendChild(el("span",null,money.format(inc)));c.appendChild(a);
+    var b=el("div","row2");b.appendChild(el("span",null,"Expenses"));b.appendChild(el("span",null,money.format(exp)));c.appendChild(b);
+    box.appendChild(c)});
+}
+function renderList(type){
+  var box=document.getElementById("l-"+type);box.textContent="";
+  var list=state[type];
+  if(!list.length){box.appendChild(el("p","empty","Nothing added yet."));return}
+  Object.keys(FREQ).forEach(function(k){
+    var items=list.filter(function(i){return i.freq===k});
+    if(!items.length)return;
+    var sub=items.reduce(function(t,i){return t+i.amt},0);
+    box.appendChild(el("h4",null,FREQ[k][0]+" · "+money.format(sub)));
+    items.forEach(function(i){
+      var r=el("div","item"),n=el("div","nm",i.name);
+      if(i.cat)n.appendChild(el("small",null,i.cat));
+      r.appendChild(n);r.appendChild(el("div","am",money.format(i.amt)));
+      var x=el("button","x","✕");x.type="button";x.setAttribute("aria-label","Delete "+i.name);
+      x.onclick=function(){state[type]=state[type].filter(function(z){return z.id!==i.id});save();render()};
+      r.appendChild(x);box.appendChild(r)})});
+}
+function render(){renderSummary();renderList("income");renderList("expenses")}
+["income","expenses"].forEach(function(type){
+  document.getElementById("f-"+type).addEventListener("submit",function(e){
+    e.preventDefault();var f=e.target,amt=parseFloat(f.amt.value);
+    if(!f.name.value.trim()||isNaN(amt)||amt<0)return;
+    state[type].push({id:Date.now()+Math.random(),name:f.name.value.trim(),cat:f.cat.value.trim(),amt:amt,freq:f.freq.value});
+    save();f.name.value="";f.cat.value="";f.amt.value="";render();f.name.focus()})});
+var clr=document.getElementById("clear");
+clr.addEventListener("click",function(){
+  if(clr.dataset.sure){state={income:[],expenses:[]};save();render();delete clr.dataset.sure;clr.textContent="Clear all";return}
+  clr.dataset.sure="1";clr.textContent="Tap again to confirm";
+  setTimeout(function(){delete clr.dataset.sure;clr.textContent="Clear all"},4000)});
+render();
+})();
+</script>
+</body>
+</html>
