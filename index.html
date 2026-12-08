@@ -37,6 +37,9 @@ h4{margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05
 .item .am{font-weight:600;white-space:nowrap}
 .x{width:auto;background:none;color:var(--muted);padding:4px 8px;font-size:1.1rem}
 .empty{color:var(--muted);font-size:.9rem}
+.tap{cursor:pointer}
+.editf{padding:10px 0;margin:0;border-bottom:1px solid var(--line)}
+button.cancel{background:var(--line);color:var(--text)}
 .foot{margin:16px 0;color:var(--muted);font-size:.85rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .foot button{width:auto;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 12px}
 @media (max-width:760px){.cols{grid-template-columns:1fr}.sum{grid-template-columns:1fr}.big{font-size:1.4rem}}
@@ -70,7 +73,7 @@ h4{margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05
   </section>
 </div>
 <div class="foot">
-  <span>One-off and yearly items (insurance, rego) are spread evenly across the year so you can set money aside. Saved in this browser only.</span>
+  <span>One-off and yearly items (insurance, rego) are spread evenly across the year so you can set money aside. Tap an item (or ✎) to edit it. Saved in this browser only.</span>
   <button id="clear" type="button">Clear all</button>
 </div>
 </main>
@@ -108,12 +111,28 @@ function renderList(type){
     var sub=items.reduce(function(t,i){return t+i.amt},0);
     box.appendChild(el("h4",null,FREQ[k][0]+" · "+money.format(sub)));
     items.forEach(function(i){
-      var r=el("div","item"),n=el("div","nm",i.name);
+      if(editing===i.id){box.appendChild(editRow(type,i));return}
+      var r=el("div","item"),n=el("div","nm",i.name);n.classList.add("tap");n.onclick=function(){editing=i.id;render()};
       if(i.cat)n.appendChild(el("small",null,i.cat));
       r.appendChild(n);r.appendChild(el("div","am",money.format(i.amt)));
+      var ed=el("button","x","✎");ed.type="button";ed.setAttribute("aria-label","Edit "+i.name);ed.onclick=function(){editing=i.id;render()};r.appendChild(ed);
       var x=el("button","x","✕");x.type="button";x.setAttribute("aria-label","Delete "+i.name);
       x.onclick=function(){state[type]=state[type].filter(function(z){return z.id!==i.id});save();render()};
       r.appendChild(x);box.appendChild(r)})});
+}
+var editing=null;
+function editRow(type,i){
+  var f=el("form","editf");
+  var nm=el("input","full");nm.value=i.name;nm.maxLength=60;nm.required=true;nm.placeholder="Name";
+  var ct=el("input");ct.value=i.cat||"";ct.maxLength=40;ct.placeholder="Category";ct.setAttribute("list","cats-"+type);
+  var am=el("input");am.type="number";am.step="0.01";am.min="0";am.inputMode="decimal";am.value=i.amt;am.required=true;
+  var fq=el("select","full");Object.keys(FREQ).forEach(function(k){var o=el("option",null,FREQ[k][0]);o.value=k;fq.appendChild(o)});fq.value=i.freq;
+  var sv=el("button","add","Save");sv.type="submit";
+  var cn=el("button","cancel","Cancel");cn.type="button";cn.onclick=function(){editing=null;render()};
+  [nm,ct,am,fq,sv,cn].forEach(function(c){f.appendChild(c)});
+  f.addEventListener("submit",function(e){e.preventDefault();var a=parseFloat(am.value);if(!nm.value.trim()||isNaN(a)||a<0)return;i.name=nm.value.trim();i.cat=ct.value.trim();i.amt=a;i.freq=fq.value;editing=null;save();render()});
+  setTimeout(function(){nm.focus()},0);
+  return f;
 }
 function render(){renderSummary();renderList("income");renderList("expenses")}
 ["income","expenses"].forEach(function(type){
