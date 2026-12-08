@@ -160,7 +160,7 @@ clr.addEventListener("click",function(){
   if(clr.dataset.sure){state={income:[],expenses:[]};save();render();delete clr.dataset.sure;clr.textContent="Clear all";return}
   clr.dataset.sure="1";clr.textContent="Tap again to confirm";
   setTimeout(function(){delete clr.dataset.sure;clr.textContent="Clear all"},4000)});
-var bs=document.getElementById("bk-status"),dl=null;
+var bs=document.getElementById("bk-status"),dl=null,why="";
 function say(m,bad){bs.textContent=m;bs.className="bk-st "+(bad?"neg":"pos")}
 function dump(){return JSON.stringify({app:"budget-planner",version:1,income:state.income,expenses:state.expenses},null,2)}
 function clean(list){var out=[];(Array.isArray(list)?list:[]).forEach(function(i){if(!i||typeof i.name!=="string"||!FREQ[i.freq])return;var a=Number(i.amt);if(!isFinite(a)||a<0)return;out.push({id:Date.now()+Math.random(),name:i.name.slice(0,60),cat:typeof i.cat==="string"?i.cat.slice(0,40):"",amt:a,freq:i.freq})});return out}
@@ -170,13 +170,13 @@ function doImport(text){
   var inc=clean(p.income),exp=clean(p.expenses);
   if(document.getElementById("bk-merge").checked){state.income=state.income.concat(inc);state.expenses=state.expenses.concat(exp)}else{state.income=inc;state.expenses=exp}
   editing=null;save();render();say("Imported "+inc.length+" income and "+exp.length+" expense items.")}
-function getDl(){if(dl)return Promise.resolve(dl);return new Promise(function(res){var n=0;(function tick(){if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){dl=d;res(d)},function(){res(null)})}else if(n++<20){setTimeout(tick,250)}else{res(null)}})()})}
+function getDl(){if(dl)return Promise.resolve(dl);return new Promise(function(res){var n=0;(function tick(){if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){dl=d;if(!d)why="not available to this view";res(d)},function(e){why="error "+(e&&e.code||e);res(null)})}else if(n++<20){setTimeout(tick,250)}else{why="page runtime not found";res(null)}})()})}
 getDl();
 document.getElementById("bk-copy").onclick=function(){var t=document.getElementById("bk-text");t.value=dump();t.focus();t.select();
   try{navigator.clipboard.writeText(t.value).then(function(){say("Copied. On your other device, paste it into the box and tap Import pasted data.")},function(){say("Select and copy the text in the box.")})}catch(e){say("Select and copy the text in the box.")}};
 document.getElementById("bk-export").onclick=function(){
-  getDl().then(function(dl){if(!dl){document.getElementById("bk-copy").click();say("File saving isn’t available here, so the data is shown in the box to copy.");return}
-  dl.save({filename:"budget-backup.json",data:dump()}).then(function(){say("Backup saved.")}).catch(function(e){if(e&&e.code==="declined")return;say("Couldn’t save the file. Try Copy data instead.",1)})})};
+  getDl().then(function(dl){if(!dl){document.getElementById("bk-copy").click();setTimeout(function(){say("File saving isn’t available here ("+why+"). The data is in the box to copy.",1)},400);return}
+  dl.save({filename:"budget-backup.json",data:dump()}).then(function(){say("Backup saved.")}).catch(function(e){if(e&&e.code==="declined")return;say("Couldn’t save the file ("+(e&&e.code||"unknown")+"). Try Copy data instead.",1)})})};
 document.getElementById("bk-file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){doImport(String(r.result))};r.onerror=function(){say("Couldn’t read that file.",1)};r.readAsText(f);e.target.value=""};
 document.getElementById("bk-paste").onclick=function(){var t=document.getElementById("bk-text").value.trim();if(!t){say("Paste your backup data into the box first.",1);return}doImport(t)};
 render();
