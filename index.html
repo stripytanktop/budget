@@ -40,6 +40,14 @@ h4{margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05
 .tap{cursor:pointer}
 .editf{padding:10px 0;margin:0;border-bottom:1px solid var(--line)}
 button.cancel{background:var(--line);color:var(--text)}
+.bk{margin-top:16px}.bk h2{margin:0 0 4px}.sub2{color:var(--muted);margin:0 0 10px;font-size:.9rem}
+.bkbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.bkbtns button,.filebtn{width:auto;padding:10px 14px;border-radius:9px;font-weight:600;cursor:pointer}
+.bk button.add{background:var(--accent)}
+.bk button.sec,.filebtn{background:var(--line);color:var(--text);border:0}
+.chk{display:flex;gap:6px;align-items:center;font-size:.9rem}.chk input{width:auto}
+textarea{width:100%;font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);resize:vertical}
+.bk-st{min-height:1.2em;font-size:.9rem;font-weight:600}
 .foot{margin:16px 0;color:var(--muted);font-size:.85rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .foot button{width:auto;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 12px}
 @media (max-width:760px){.cols{grid-template-columns:1fr}.sum{grid-template-columns:1fr}.big{font-size:1.4rem}}
@@ -72,6 +80,12 @@ button.cancel{background:var(--line);color:var(--text)}
     <div id="l-expenses"></div>
   </section>
 </div>
+<section class="card bk"><h2>Backup &amp; transfer</h2>
+<p class="sub2">Export your data to move it between devices. Importing replaces your current entries unless you tick merge.</p>
+<div class="bkbtns"><button id="bk-export" type="button" class="add">Export file</button><button id="bk-copy" type="button" class="sec">Copy data</button><label class="filebtn">Import file<input id="bk-file" type="file" accept=".json,application/json,text/plain" hidden></label></div>
+<textarea id="bk-text" rows="4" placeholder="Copied data appears here. To import on another device, paste it here and tap Import pasted data."></textarea>
+<div class="bkbtns"><button id="bk-paste" type="button" class="sec">Import pasted data</button><label class="chk"><input type="checkbox" id="bk-merge"> Merge with current entries</label></div>
+<div id="bk-status" class="bk-st" role="status"></div></section>
 <div class="foot">
   <span>One-off and yearly items (insurance, rego) are spread evenly across the year so you can set money aside. Tap an item (or ✎) to edit it. Saved in this browser only.</span>
   <button id="clear" type="button">Clear all</button>
@@ -146,6 +160,24 @@ clr.addEventListener("click",function(){
   if(clr.dataset.sure){state={income:[],expenses:[]};save();render();delete clr.dataset.sure;clr.textContent="Clear all";return}
   clr.dataset.sure="1";clr.textContent="Tap again to confirm";
   setTimeout(function(){delete clr.dataset.sure;clr.textContent="Clear all"},4000)});
+var bs=document.getElementById("bk-status"),dl=null;
+function say(m,bad){bs.textContent=m;bs.className="bk-st "+(bad?"neg":"pos")}
+function dump(){return JSON.stringify({app:"budget-planner",version:1,income:state.income,expenses:state.expenses},null,2)}
+function clean(list){var out=[];(Array.isArray(list)?list:[]).forEach(function(i){if(!i||typeof i.name!=="string"||!FREQ[i.freq])return;var a=Number(i.amt);if(!isFinite(a)||a<0)return;out.push({id:Date.now()+Math.random(),name:i.name.slice(0,60),cat:typeof i.cat==="string"?i.cat.slice(0,40):"",amt:a,freq:i.freq})});return out}
+function doImport(text){
+  var p;try{p=JSON.parse(text)}catch(e){say("That doesn’t look like valid backup data.",1);return}
+  if(!p||(!Array.isArray(p.income)&&!Array.isArray(p.expenses))){say("No budget entries found in that data.",1);return}
+  var inc=clean(p.income),exp=clean(p.expenses);
+  if(document.getElementById("bk-merge").checked){state.income=state.income.concat(inc);state.expenses=state.expenses.concat(exp)}else{state.income=inc;state.expenses=exp}
+  editing=null;save();render();say("Imported "+inc.length+" income and "+exp.length+" expense items.")}
+try{if(window.claude&&claude.use){claude.use("downloads").then(function(d){dl=d}).catch(function(){})}}catch(e){}
+document.getElementById("bk-copy").onclick=function(){var t=document.getElementById("bk-text");t.value=dump();t.focus();t.select();
+  try{navigator.clipboard.writeText(t.value).then(function(){say("Copied. On your other device, paste it into the box and tap Import pasted data.")},function(){say("Select and copy the text in the box.")})}catch(e){say("Select and copy the text in the box.")}};
+document.getElementById("bk-export").onclick=function(){
+  if(!dl){document.getElementById("bk-copy").click();say("File saving isn’t available here, so the data is shown in the box to copy.");return}
+  dl.save({filename:"budget-backup.json",data:dump()}).then(function(){say("Backup saved.")}).catch(function(e){if(e&&e.code==="declined")return;say("Couldn’t save the file. Try Copy data instead.",1)})};
+document.getElementById("bk-file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){doImport(String(r.result))};r.onerror=function(){say("Couldn’t read that file.",1)};r.readAsText(f);e.target.value=""};
+document.getElementById("bk-paste").onclick=function(){var t=document.getElementById("bk-text").value.trim();if(!t){say("Paste your backup data into the box first.",1);return}doImport(t)};
 render();
 })();
 </script>
